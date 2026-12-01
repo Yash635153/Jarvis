@@ -1,2 +1,4 @@
 venv/
 key.txt
+memory.txt
+*.wav
