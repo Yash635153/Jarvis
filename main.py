@@ -1,3 +1,11 @@
+from google import genai
+
+# Read the secret key from key.txt (never put the key in the code)
+with open("key.txt") as f:
+    api_key = f.read().strip()
+
+client = genai.Client(api_key=api_key)
+
 name = input("Hello, I am JARVIS. What is your name? ")
 print(f"Nice to meet you, {name}.")
 
@@ -7,4 +15,8 @@ while True:
         print("Goodbye, sir. Shutting down.")
         break
     else:
-        print(f"You said: {command}. I'm still learning, so I can't do that yet!")
+        response = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=f"You are JARVIS, a helpful AI assistant. Keep answers short and simple. User says: {command}"
+        )
+        print(f"JARVIS: {response.text}")
