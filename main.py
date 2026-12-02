@@ -57,12 +57,35 @@ alarms = []
 # Google services, built once and reused.
 _google_services = None
 
+# Is Jarvis speaking right now, and which voice engine is it?
+speech_engine = None
+speaking = False
+
 def speak(text):
     """Say the text out loud (fresh voice each time, so it never goes quiet)."""
+    global speech_engine, speaking
+    speaking = True
     engine = pyttsx3.init()
+    speech_engine = engine
     engine.setProperty("rate", 175)
     engine.say(text)
     engine.runAndWait()
+    speaking = False
+    speech_engine = None
+
+def speak_async(text):
+    """Speak in the background, so Jarvis keeps listening while he talks."""
+    threading.Thread(target=speak, args=(text,), daemon=True).start()
+
+def stop_speaking():
+    """Stop Jarvis mid-sentence."""
+    global speaking
+    if speech_engine is not None:
+        try:
+            speech_engine.stop()
+        except Exception:
+            pass
+    speaking = False
 
 def load_facts():
     """Read everything Jarvis remembers from facts.txt (or nothing yet)."""
@@ -304,11 +327,20 @@ while True:
     if command == "":
         continue
     command = command.strip()
+    low = command.lower()
+    if speaking and len(low.split()) <= 3 and ("stop" in low or "quiet" in low or "enough" in low):
+        stop_speaking()
+        print("Stopped, sir.")
+        continue
+    if speaking:
+        continue
+    if low.strip() in ("stop", "stop jarvis", "quiet", "enough", "please stop"):
+        print("I'm not speaking right now, sir.")
+        continue
     if "bye" in command.lower() or "shutdown" in command.lower():
         print("Goodbye, sir. Shutting down.")
         speak("Goodbye, sir. Shutting down.")
         break
-    low = command.lower()
     fact = None
     if low.startswith("remember that "):
         fact = command[14:].strip()
@@ -318,7 +350,7 @@ while True:
         with open("facts.txt", "a") as f:
             f.write(fact + "\n")
         print("Got it. I'll remember that.")
-        speak("Got it. I'll remember that.")
+        speak_async("Got it. I'll remember that.")
         continue
     if low.startswith("remind me to "):
         reminder = command[13:].strip()
@@ -326,14 +358,14 @@ while True:
             f.write(reminder + "\n")
         reply = f"I'll remind you to {reminder}, sir."
         print(reply)
-        speak(reply)
+        speak_async(reply)
         continue
     if "clear my reminders" in low or "delete my reminders" in low:
         if os.path.exists("reminders.txt"):
             os.remove("reminders.txt")
         reply = "All reminders cleared, sir."
         print(reply)
-        speak(reply)
+        speak_async(reply)
         continue
     if "my reminders" in low:
         if os.path.exists("reminders.txt"):
@@ -348,7 +380,7 @@ while True:
         else:
             reply = "You have no reminders, sir."
         print(reply)
-        speak(reply)
+        speak_async(reply)
         continue
     if "alarm" in low:
         if "clear" in low or "cancel" in low:
@@ -372,7 +404,7 @@ while True:
             else:
                 reply = "For what time, sir? Say something like 'set alarm for 6:40 am'."
         print(reply)
-        speak(reply)
+        speak_async(reply)
         continue
     if low.startswith("open "):
         app = low[5:].strip()
@@ -390,7 +422,7 @@ while True:
         else:
             reply = "I don't know how to open that yet, sir."
         print(reply)
-        speak(reply)
+        speak_async(reply)
         continue
     if "weather" in low:
         if " in " in low:
@@ -406,7 +438,7 @@ while True:
         else:
             reply = "Sorry, I couldn't reach the weather service."
         print(reply)
-        speak(reply)
+        speak_async(reply)
         continue
     topic = None
     if low.startswith("who is "):
@@ -422,7 +454,7 @@ while True:
         else:
             reply = "Sorry, I couldn't find that on Wikipedia."
         print(f"JARVIS: {reply}")
-        speak(reply)
+        speak_async(reply)
         continue
     if "outfit" in low or "what should i wear" in low or "fashion" in low or "design an outfit" in low or "what to wear" in low:
         try:
@@ -430,7 +462,7 @@ while True:
         except Exception:
             reply = "Sorry, I couldn't come up with an outfit right now."
         print(f"JARVIS: {reply}")
-        speak(reply)
+        speak_async(reply)
         continue
     if low.startswith("research "):
         topic = command[9:].strip()
@@ -440,7 +472,7 @@ while True:
         except Exception:
             reply = "Sorry, I couldn't research that right now."
         print(f"JARVIS: {reply}")
-        speak(reply)
+        speak_async(reply)
         continue
     if "what's on my screen" in low or "what do you see" in low or "look at my screen" in low:
         try:
@@ -448,7 +480,7 @@ while True:
         except Exception:
             reply = "Sorry, I couldn't see your screen."
         print(f"JARVIS: {reply}")
-        speak(reply)
+        speak_async(reply)
         continue
     if "calendar" in low or "schedule" in low:
         try:
@@ -461,7 +493,7 @@ while True:
         except Exception:
             reply = "Sorry, I couldn't reach your calendar."
         print(reply)
-        speak(reply)
+        speak_async(reply)
         continue
     if "email" in low or "gmail" in low:
         try:
@@ -474,7 +506,7 @@ while True:
         except Exception:
             reply = "Sorry, I couldn't reach your email."
         print(reply)
-        speak(reply)
+        speak_async(reply)
         continue
     facts = load_facts()
     prompt = "You are JARVIS, a helpful AI assistant. Keep answers short and simple."
@@ -486,4 +518,4 @@ while True:
         contents=prompt
     )
     print(f"JARVIS: {response.text}")
-    speak(response.text)
+    speak_async(response.text)
