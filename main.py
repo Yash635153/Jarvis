@@ -322,12 +322,37 @@ def listen():
             print("Sorry, I couldn't reach the speech service.")
             return ""
 
+# Voice or text? Type 1 to talk, 2 to type.
+mode = input("Voice or text? Type 1 for voice, 2 for text: ").strip()
+TEXT_MODE = (mode == "2")
+if TEXT_MODE:
+    print("Text mode on, sir. Type your commands.")
+else:
+    print("Voice mode on, sir. Speak your commands.")
+
 while True:
-    command = listen()
+    if TEXT_MODE:
+        command = input("You: ")
+    else:
+        command = listen()
     if command == "":
         continue
     command = command.strip()
     low = command.lower()
+    if "assist me in voice" in low or "switch to voice" in low or "voice mode" in low:
+        stop_speaking()
+        TEXT_MODE = False
+        reply = "Voice mode on, sir. Speak your commands."
+        print(reply)
+        speak_async(reply)
+        continue
+    if "assist me in text" in low or "switch to text" in low or "text mode" in low:
+        stop_speaking()
+        TEXT_MODE = True
+        reply = "Text mode on, sir. Type your commands."
+        print(reply)
+        speak_async(reply)
+        continue
     if speaking and len(low.split()) <= 3 and ("stop" in low or "quiet" in low or "enough" in low):
         stop_speaking()
         print("Stopped, sir.")
