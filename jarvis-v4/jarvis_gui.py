@@ -153,7 +153,10 @@ FONT_STATUS = ("Consolas", 11)
 FONT_SMALL = ("Consolas", 10)
 FONT_TITLE = ("Consolas", 16, "bold")
 
-VOSK_MODEL_PATH = os.path.join(MODEL_DIR, "vosk-model-small-en-us-0.15")
+# MODEL_DIR already IS the model folder itself (jarvis_paths.get_model_dir
+# returns .../vosk-model-small-en-us-0.15), so do NOT join the folder name
+# again — the old line built a doubled path that can never exist.
+VOSK_MODEL_PATH = MODEL_DIR
 
 # Groq Whisper (voice commands). Key file follows the same pattern as
 # the brain's key.txt / groq_key.txt — never hardcoded, never logged.
@@ -1252,6 +1255,21 @@ class JarvisApp(ctk.CTk):
         try:
             import array
             import json as _json
+            # Frozen (installed) app: vosk loads libvosk.dll from the
+            # folder next to its own __init__.py. In a PyInstaller
+            # one-folder build that folder is _internal/vosk/ (bundled
+            # via collect_all in jarvis.spec). Make sure Windows can
+            # find those DLLs before importing vosk, or the import dies
+            # with WinError 2 on '...\_internal\vosk' (v4.0.0 bug).
+            if getattr(sys, "frozen", False):
+                _meipass = getattr(sys, "_MEIPASS", None) or os.path.join(
+                    os.path.dirname(sys.executable), "_internal")
+                _vosk_dll_dir = os.path.join(_meipass, "vosk")
+                if os.path.isdir(_vosk_dll_dir) and hasattr(os, "add_dll_directory"):
+                    try:
+                        os.add_dll_directory(_vosk_dll_dir)
+                    except Exception:
+                        pass
             import sounddevice as sd
             import speech_recognition as sr
             from vosk import KaldiRecognizer, Model

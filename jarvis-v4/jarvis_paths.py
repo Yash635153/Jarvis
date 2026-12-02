@@ -128,10 +128,19 @@ _maybe_migrate_dev_data(DATA_DIR)
 
 def get_model_dir():
     """Folder containing vosk-model-small-en-us-0.15, if present."""
-    candidates = (
+    # PyInstaller one-folder builds put bundled data files under
+    # _internal/ (sys._MEIPASS), NOT next to the exe — the model lives
+    # at APP_DIR/_internal/vosk-model-small-en-us-0.15 there.
+    meipass = getattr(sys, "_MEIPASS", None)
+    candidates = []
+    if meipass:
+        candidates.append(os.path.join(meipass, "vosk-model-small-en-us-0.15"))
+    candidates.extend((
         os.path.join(APP_DIR, "vosk-model-small-en-us-0.15"),
+        os.path.join(APP_DIR, "_internal", "vosk-model-small-en-us-0.15"),
         os.path.join(DATA_DIR, "vosk-model-small-en-us-0.15"),
-    )
+    ))
+    candidates = tuple(candidates)
     for cand in candidates:
         if os.path.isdir(cand):
             return cand

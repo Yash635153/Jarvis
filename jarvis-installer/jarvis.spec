@@ -28,10 +28,29 @@ try:
 except Exception:
     pass
 
+# Vosk MUST be collected whole (collect_all), not just hiddenimported.
+# Its __init__.py loads libvosk.dll from the folder next to itself
+# (os.add_dll_directory + cffi dlopen at import time). A plain
+# hiddenimport leaves vosk's code inside the PYZ archive, where that
+# folder does not exist on disk, so `import vosk` fails in the frozen
+# app with WinError 2 on '...\_internal\vosk' and the wake word dies
+# ("Voice unavailable"). collect_all copies the package files
+# (including libvosk.dll + its MinGW runtime DLLs) as loose files
+# under _internal/vosk/, so the folder exists and the DLL loads.
+# (v4.0.0 shipped without this and broke voice on first install.)
+try:
+    from PyInstaller.utils.hooks import collect_all
+    _vosk_datas, _vosk_binaries, _vosk_hidden = collect_all("vosk")
+    datas += _vosk_datas
+    _vosk_binaries_list = _vosk_binaries
+except Exception:
+    _vosk_binaries_list = []
+    _vosk_hidden = []
+
 a = Analysis(
     [os.path.join(SRC_DIR, "jarvis_gui.py")],
     pathex=[SRC_DIR],
-    binaries=[],
+    binaries=_vosk_binaries_list,
     datas=datas,
     hiddenimports=[
         "customtkinter",
@@ -41,6 +60,7 @@ a = Analysis(
         "sounddevice",
         "speech_recognition",
         "vosk",
+    ] + _vosk_hidden + [
         "groq",
         "google.genai",
         "googleapiclient",
