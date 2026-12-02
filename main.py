@@ -1,4 +1,5 @@
 import os
+import webbrowser
 import sounddevice as sd
 import wave
 import speech_recognition as sr
@@ -10,6 +11,20 @@ with open("key.txt") as f:
     api_key = f.read().strip()
 
 client = genai.Client(api_key=api_key)
+
+# Apps Jarvis is allowed to open (the safety lock — only these).
+APPS = {
+    "notepad": "notepad",
+    "calculator": "calc",
+    "chrome": "chrome",
+    "paint": "mspaint",
+}
+
+# Websites Jarvis can open.
+SITES = {
+    "youtube": "https://www.youtube.com",
+    "google": "https://www.google.com",
+}
 
 def speak(text):
     """Say the text out loud (fresh voice each time, so it never goes quiet)."""
@@ -82,6 +97,24 @@ while True:
             f.write(fact + "\n")
         print("Got it. I'll remember that.")
         speak("Got it. I'll remember that.")
+        continue
+    if low.startswith("open "):
+        app = low[5:].strip()
+        if app.startswith("the "):
+            app = app[4:]
+        if app in APPS:
+            try:
+                os.startfile(APPS[app])
+                reply = f"Opening {app}, sir."
+            except Exception:
+                reply = f"Sorry, I couldn't open {app}."
+        elif app in SITES:
+            webbrowser.open(SITES[app])
+            reply = f"Opening {app}, sir."
+        else:
+            reply = "I don't know how to open that yet, sir."
+        print(reply)
+        speak(reply)
         continue
     facts = load_facts()
     prompt = "You are JARVIS, a helpful AI assistant. Keep answers short and simple."
