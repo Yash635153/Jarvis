@@ -3,3 +3,6 @@ key.txt
 memory.txt
 *.wav
 facts.txt
+credentials.json
+token.json
+reminders.txt

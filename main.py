@@ -12,6 +12,10 @@ import speech_recognition as sr
 import pyttsx3
 import wikipedia
 from google import genai
+from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import InstalledAppFlow
+from googleapiclient.discovery import build
 
 # Wikipedia needs a proper name tag, or it turns us away.
 wikipedia.set_user_agent("JarvisAssistant/1.0")
@@ -21,6 +25,12 @@ with open("key.txt") as f:
     api_key = f.read().strip()
 
 client = genai.Client(api_key=api_key)
+
+# Google Calendar + Gmail (read-only for now).
+SCOPES = [
+    "https://www.googleapis.com/auth/calendar.readonly",
+    "https://www.googleapis.com/auth/gmail.readonly",
+]
 
 # Apps Jarvis is allowed to open (the safety lock — only these).
 APPS = {
@@ -34,10 +44,16 @@ APPS = {
 SITES = {
     "youtube": "https://www.youtube.com",
     "google": "https://www.google.com",
+    "calendar": "https://calendar.google.com",
+    "google calendar": "https://calendar.google.com",
+    "gmail": "https://mail.google.com",
 }
 
 # Alarms Jarvis has set (hour, minute). Only lives while Jarvis is running.
 alarms = []
+
+# Google services, built once and reused.
+_google_services = None
 
 def speak(text):
     """Say the text out loud (fresh voice each time, so it never goes quiet)."""
@@ -114,6 +130,58 @@ def alarm_checker():
                 speak(msg)
                 alarms.remove(alarm)
         time.sleep(30)
+
+def get_google_services():
+    """Sign in to Google once, then reuse the saved token."""
+    global _google_services
+    if _google_services is not None:
+        return _google_services
+    creds = None
+    if os.path.exists("token.json"):
+        creds = Credentials.from_authorized_user_file("token.json", SCOPES)
+    if not creds or not creds.valid:
+        if creds and creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        else:
+            flow = InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
+            creds = flow.run_local_server(port=0)
+        with open("token.json", "w") as f:
+            f.write(creds.to_json())
+    calendar = build("calendar", "v3", credentials=creds)
+    gmail = build("gmail", "v1", credentials=creds)
+    _google_services = (calendar, gmail)
+    return _google_services
+
+def todays_events(calendar):
+    """List today's events from the primary calendar."""
+    today = datetime.date.today()
+    start = datetime.datetime.combine(today, datetime.time.min).astimezone().isoformat()
+    end = datetime.datetime.combine(today, datetime.time.max).astimezone().isoformat()
+    result = calendar.events().list(calendarId="primary", timeMin=start, timeMax=end, singleEvents=True, orderBy="startTime").execute()
+    events = result.get("items", [])
+    lines = []
+    for e in events:
+        start_info = e.get("start", {})
+        if "dateTime" in start_info:
+            dt = datetime.datetime.fromisoformat(start_info["dateTime"])
+            when = dt.strftime("%I:%M %p").lstrip("0")
+        else:
+            when = "All day"
+        lines.append(f"{when} - {e.get('summary', 'No title')}")
+    return lines
+
+def latest_emails(gmail):
+    """Read the 3 newest emails (sender + subject)."""
+    result = gmail.users().messages().list(userId="me", maxResults=3).execute()
+    messages = result.get("messages", [])
+    lines = []
+    for m in messages:
+        msg = gmail.users().messages().get(userId="me", id=m["id"], format="metadata", metadataHeaders=["Subject", "From"]).execute()
+        headers = {h["name"]: h["value"] for h in msg.get("payload", {}).get("headers", [])}
+        sender = headers.get("From", "Unknown")
+        subject = headers.get("Subject", "(no subject)")
+        lines.append(f"From {sender}: {subject}")
+    return lines
 
 # Memory: if Jarvis already knows your name, greet you back.
 # If not, ask once and write it in his notebook (memory.txt).
@@ -278,6 +346,32 @@ while True:
         else:
             reply = "Sorry, I couldn't find that on Wikipedia."
         print(f"JARVIS: {reply}")
+        speak(reply)
+        continue
+    if "calendar" in low or "schedule" in low:
+        try:
+            calendar, gmail = get_google_services()
+            events = todays_events(calendar)
+            if events:
+                reply = "Here is your schedule for today, sir: " + ". ".join(events) + "."
+            else:
+                reply = "You have nothing on your calendar today, sir."
+        except Exception:
+            reply = "Sorry, I couldn't reach your calendar."
+        print(reply)
+        speak(reply)
+        continue
+    if "email" in low or "gmail" in low:
+        try:
+            calendar, gmail = get_google_services()
+            emails = latest_emails(gmail)
+            if emails:
+                reply = "Here are your latest emails, sir: " + ". ".join(emails) + "."
+            else:
+                reply = "You have no emails, sir."
+        except Exception:
+            reply = "Sorry, I couldn't reach your email."
+        print(reply)
         speak(reply)
         continue
     facts = load_facts()
