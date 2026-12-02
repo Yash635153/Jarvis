@@ -94,6 +94,34 @@ def search_wiki(topic):
     except Exception:
         return None
 
+def fashion_advice(command):
+    """Suggest a complete outfit for an occasion, using live weather and your taste."""
+    low = command.lower()
+    occasion = "everyday"
+    for word in ["college", "party", "wedding", "date", "gym", "interview", "festival", "travel"]:
+        if word in low:
+            occasion = word
+            break
+    city = "Delhi"
+    if " in " in low:
+        city = low.split(" in ", 1)[1].strip()
+        city = " ".join(city.split()[:2])
+    weather = get_weather(city)
+    weather_line = f" The weather in {city} is: {weather}." if weather else ""
+    facts = load_facts()
+    facts_line = f" Things you remember about the user:\n{facts}." if facts else ""
+    prompt = (
+        "You are a fashion designer helping a college student in India. "
+        f"Suggest ONE complete outfit for {occasion}.{weather_line}{facts_line} "
+        "Keep it practical and budget-friendly. Include: top, bottom, shoes, colours that go together, and one accessory. "
+        "Keep the answer short — 4 to 5 lines max."
+    )
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt
+    )
+    return response.text
+
 def see_screen():
     """Take a screenshot, send it to Gemini's eyes, and return the description."""
     shot = pyautogui.screenshot()
@@ -362,6 +390,14 @@ while True:
             reply = answer
         else:
             reply = "Sorry, I couldn't find that on Wikipedia."
+        print(f"JARVIS: {reply}")
+        speak(reply)
+        continue
+    if "outfit" in low or "what should i wear" in low or "fashion" in low or "design an outfit" in low or "what to wear" in low:
+        try:
+            reply = fashion_advice(command)
+        except Exception:
+            reply = "Sorry, I couldn't come up with an outfit right now."
         print(f"JARVIS: {reply}")
         speak(reply)
         continue
