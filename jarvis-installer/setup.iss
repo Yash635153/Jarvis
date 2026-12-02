@@ -42,7 +42,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "startupicon"; Description: "Start JARVIS automatically when Windows starts (runs in the tray)"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checked
+Name: "startupicon"; Description: "Start JARVIS automatically when Windows starts (runs in the tray)"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "dist\JARVIS\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
