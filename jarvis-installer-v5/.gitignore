@@ -1,0 +1,20 @@
+# Build outputs and secrets — never commit these.
+venv/
+__pycache__/
+*.pyc
+dist/
+build/
+Output/
+*.exe
+*.msi
+*.log
+vosk-model.zip
+key.txt
+groq_key.txt
+pollinations_key.txt
+credentials.json
+token.json
+chat_history.json
+images/
+videos/
+wake-log.txt

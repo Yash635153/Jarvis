@@ -1,0 +1,58 @@
+# .github/workflows/build-windows.yml — JARVIS v5 Windows installer
+# Runs on GitHub's Windows cloud runner (windows-latest).
+# This is how the real Setup-JARVIS-5.0.0.exe is produced: the Linux
+# VM that writes this code cannot compile a Windows .exe.
+# Trigger: push a tag like v5.0.0, or run it manually (workflow_dispatch).
+# Repo layout expected: repo root contains jarvis-v5/ and jarvis-installer-v5/
+# Artifact: Setup-JARVIS-5.0.0.exe (download from the Actions run).
+
+name: Build JARVIS Windows installer
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        working-directory: jarvis-installer-v5
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Download Vosk wake-word model
+        shell: powershell
+        run: |
+          if (-not (Test-Path "jarvis-v5/vosk-model-small-en-us-0.15/am/final.mdl")) {
+            Invoke-WebRequest -Uri "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip" -OutFile "vosk-model.zip"
+            Expand-Archive -Path "vosk-model.zip" -DestinationPath "jarvis-v5" -Force
+          }
+
+      - name: Build JARVIS with PyInstaller
+        working-directory: jarvis-installer-v5
+        run: pyinstaller jarvis.spec --noconfirm
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y
+
+      - name: Build installer
+        working-directory: jarvis-installer-v5
+        run: iscc setup.iss
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Setup-JARVIS-5.0.0.exe
+          path: jarvis-installer-v5/Output/Setup-JARVIS-5.0.0.exe
