@@ -11,7 +11,9 @@ import wave
 import speech_recognition as sr
 import pyttsx3
 import wikipedia
+import pyautogui
 from google import genai
+from google.genai import types
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -91,6 +93,21 @@ def search_wiki(topic):
         return wikipedia.summary(results[0], sentences=2, auto_suggest=False)
     except Exception:
         return None
+
+def see_screen():
+    """Take a screenshot, send it to Gemini's eyes, and return the description."""
+    shot = pyautogui.screenshot()
+    shot.save("screenshot.png")
+    with open("screenshot.png", "rb") as f:
+        image_data = f.read()
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=[
+            types.Part.from_bytes(data=image_data, mime_type="image/png"),
+            "Describe what you see on this screen in 2-3 short sentences. If there is text, read the important parts."
+        ]
+    )
+    return response.text
 
 def parse_time(text):
     """Turn words like '640', '6:40 am' or '7 pm' into (hour, minute)."""
@@ -345,6 +362,14 @@ while True:
             reply = answer
         else:
             reply = "Sorry, I couldn't find that on Wikipedia."
+        print(f"JARVIS: {reply}")
+        speak(reply)
+        continue
+    if "what's on my screen" in low or "what do you see" in low or "look at my screen" in low:
+        try:
+            reply = see_screen()
+        except Exception:
+            reply = "Sorry, I couldn't see your screen."
         print(f"JARVIS: {reply}")
         speak(reply)
         continue
