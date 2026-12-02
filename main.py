@@ -122,6 +122,37 @@ def fashion_advice(command):
     )
     return response.text
 
+def research_topic(topic):
+    """Research a topic: Wikipedia + Gemini summary, and save the full notes to a file."""
+    wiki_text = None
+    try:
+        results = wikipedia.search(topic)
+        if results:
+            wiki_text = wikipedia.summary(results[0], sentences=5, auto_suggest=False)
+    except Exception:
+        wiki_text = None
+    prompt = "You are JARVIS, a research assistant. "
+    if wiki_text:
+        prompt += f"Here is what Wikipedia says about {topic}:\n{wiki_text}\n\n"
+    prompt += (
+        f"Write a short, clear research summary about {topic} for a college student. "
+        "Use simple words. Structure: 1) What it is (2 lines), 2) Key facts (3 bullet points), 3) Why it matters (1 line). "
+        "Keep it under 150 words."
+    )
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt
+    )
+    summary = response.text
+    safe_name = "".join(ch for ch in topic.lower() if ch.isalnum() or ch in (" ", "-")).strip().replace(" ", "-")
+    filename = f"research-{safe_name}.txt"
+    with open(filename, "w", encoding="utf-8") as f:
+        f.write(f"Research: {topic}\n\n")
+        if wiki_text:
+            f.write("From Wikipedia:\n" + wiki_text + "\n\n")
+        f.write("Jarvis summary:\n" + summary + "\n")
+    return summary, filename
+
 def see_screen():
     """Take a screenshot, send it to Gemini's eyes, and return the description."""
     shot = pyautogui.screenshot()
@@ -398,6 +429,16 @@ while True:
             reply = fashion_advice(command)
         except Exception:
             reply = "Sorry, I couldn't come up with an outfit right now."
+        print(f"JARVIS: {reply}")
+        speak(reply)
+        continue
+    if low.startswith("research "):
+        topic = command[9:].strip()
+        try:
+            summary, filename = research_topic(topic)
+            reply = summary + f" I saved the full notes in {filename}, sir."
+        except Exception:
+            reply = "Sorry, I couldn't research that right now."
         print(f"JARVIS: {reply}")
         speak(reply)
         continue
