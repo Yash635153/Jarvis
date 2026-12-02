@@ -1,12 +1,29 @@
+# JARVIS — never commit secrets, keys, or build outputs.
+# Source .py files (including jarvis_brain.py) are ALWAYS committed.
 venv/
+__pycache__/
+*.pyc
+dist/
+build/
+Output/
+*.exe
+*.msi
+*.log
+vosk-model.zip
+vosk-model-small-en-us-0.15/
 key.txt
-memory.txt
-*.wav
-facts.txt
+groq_key.txt
+pollinations_key.txt
+telegram_key.txt
 credentials.json
 token.json
+memory.txt
+facts.txt
 reminders.txt
-telegram_key.txt
-screenshot.png
 research-*.txt
-jarvis_brain.py
+*.wav
+screenshot.png
+chat_history.json
+images/
+videos/
+wake-log.txt

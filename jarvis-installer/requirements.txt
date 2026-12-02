@@ -1,0 +1,27 @@
+# JARVIS v4 — requirements (Windows, Python 3.14)
+# Pinned to the versions already installed on the user's PC, Dec 2026.
+# Install with:  venv\Scripts\python.exe -m pip install -r requirements.txt
+# NOTE: torch / diffusers are NOT here on purpose. They are only needed
+# for the optional local Wan video path ("create a video with wan of ...")
+# and are huge; Jarvis tells the user how to install them if ever asked.
+# python-telegram-bot is included (unpinned) for the separate
+# telegram_bot.py script; the v4 desktop app itself does not import it.
+
+customtkinter==6.0.0
+edge-tts==7.4.2
+pygame-ce==2.5.8
+vosk==0.3.45
+SpeechRecognition==3.18.0
+sounddevice==0.5.6
+google-genai==3.6.1
+groq==1.7.0
+wikipedia==1.4.0
+google-api-python-client==2.202.0
+google-auth-oauthlib==1.5.0
+google-auth-httplib2==0.4.4
+pyautogui==0.9.54
+Pillow==13.0.0
+pyttsx3==2.99
+pystray==0.19.5
+python-telegram-bot
+pyinstaller==6.22.3
