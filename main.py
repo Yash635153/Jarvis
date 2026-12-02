@@ -1,10 +1,17 @@
 import os
 import webbrowser
+import urllib.request
+import urllib.parse
+import json
 import sounddevice as sd
 import wave
 import speech_recognition as sr
 import pyttsx3
+import wikipedia
 from google import genai
+
+# Wikipedia needs a proper name tag, or it turns us away.
+wikipedia.set_user_agent("JarvisAssistant/1.0")
 
 # Read the secret key from key.txt (never put the key in the code)
 with open("key.txt") as f:
@@ -39,6 +46,29 @@ def load_facts():
         with open("facts.txt") as f:
             return f.read().strip()
     return ""
+
+def get_weather(city):
+    """Ask wttr.in for the current weather in a city."""
+    try:
+        url = "https://wttr.in/" + urllib.parse.quote(city) + "?format=j1"
+        with urllib.request.urlopen(url, timeout=10) as response:
+            data = json.load(response)
+        now = data["current_condition"][0]
+        temp = now["temp_C"]
+        desc = now["weatherDesc"][0]["value"]
+        return f"In {city}, it is {temp} degrees with {desc}."
+    except Exception:
+        return None
+
+def search_wiki(topic):
+    """Read 2 sentences about a topic from Wikipedia (search first, then read)."""
+    try:
+        results = wikipedia.search(topic)
+        if not results:
+            return None
+        return wikipedia.summary(results[0], sentences=2, auto_suggest=False)
+    except Exception:
+        return None
 
 # Memory: if Jarvis already knows your name, greet you back.
 # If not, ask once and write it in his notebook (memory.txt).
@@ -114,6 +144,38 @@ while True:
         else:
             reply = "I don't know how to open that yet, sir."
         print(reply)
+        speak(reply)
+        continue
+    if "weather" in low:
+        if " in " in low:
+            city = low.split(" in ", 1)[1].strip()
+        elif " of " in low:
+            city = low.split(" of ", 1)[1].strip()
+        else:
+            city = "Delhi"
+        city = " ".join(city.split()[:2])
+        result = get_weather(city)
+        if result:
+            reply = result
+        else:
+            reply = "Sorry, I couldn't reach the weather service."
+        print(reply)
+        speak(reply)
+        continue
+    topic = None
+    if low.startswith("who is "):
+        topic = command[7:].strip()
+    elif low.startswith("who was "):
+        topic = command[8:].strip()
+    elif low.startswith("search for "):
+        topic = command[11:].strip()
+    if topic:
+        answer = search_wiki(topic)
+        if answer:
+            reply = answer
+        else:
+            reply = "Sorry, I couldn't find that on Wikipedia."
+        print(f"JARVIS: {reply}")
         speak(reply)
         continue
     facts = load_facts()
