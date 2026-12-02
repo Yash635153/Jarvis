@@ -2,6 +2,7 @@ import os
 import sounddevice as sd
 import wave
 import speech_recognition as sr
+import pyttsx3
 from google import genai
 
 # Read the secret key from key.txt (never put the key in the code)
@@ -10,12 +11,22 @@ with open("key.txt") as f:
 
 client = genai.Client(api_key=api_key)
 
+# Voice: Windows' built-in voice. 175 = a calm speaking speed.
+voice = pyttsx3.init()
+voice.setProperty("rate", 175)
+
+def speak(text):
+    """Say the text out loud."""
+    voice.say(text)
+    voice.runAndWait()
+
 # Memory: if Jarvis already knows your name, greet you back.
 # If not, ask once and write it in his notebook (memory.txt).
 if os.path.exists("memory.txt"):
     with open("memory.txt") as f:
         name = f.read().strip()
     print(f"Welcome back, {name}!")
+    speak(f"Welcome back, {name}!")
 else:
     name = input("Hello, I am JARVIS. What is your name? ")
     with open("memory.txt", "w") as f:
@@ -50,8 +61,9 @@ while True:
     command = listen()
     if command == "":
         continue
-    if command.lower().strip() == "bye":
+    if "bye" in command.lower():
         print("Goodbye, sir. Shutting down.")
+        speak("Goodbye, sir. Shutting down.")
         break
     else:
         response = client.models.generate_content(
@@ -59,3 +71,4 @@ while True:
             contents=f"You are JARVIS, a helpful AI assistant. Keep answers short and simple. User says: {command}"
         )
         print(f"JARVIS: {response.text}")
+        speak(response.text)
