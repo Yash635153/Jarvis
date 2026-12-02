@@ -1,4 +1,7 @@
 import os
+import sounddevice as sd
+import wave
+import speech_recognition as sr
 from google import genai
 
 # Read the secret key from key.txt (never put the key in the code)
@@ -19,9 +22,35 @@ else:
         f.write(name)
     print(f"Nice to meet you, {name}. I'll remember you now.")
 
+def listen():
+    """Listen to the mic for 5 seconds and return what you said as text."""
+    print("Listening... speak now!")
+    audio = sd.rec(int(5 * 16000), samplerate=16000, channels=1, dtype="int16")
+    sd.wait()
+    with wave.open("voice.wav", "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(16000)
+        f.writeframes(audio.tobytes())
+    r = sr.Recognizer()
+    with sr.AudioFile("voice.wav") as source:
+        data = r.record(source)
+        try:
+            text = r.recognize_google(data)
+            print(f"You said: {text}")
+            return text
+        except sr.UnknownValueError:
+            print("Sorry, I didn't catch that.")
+            return ""
+        except sr.RequestError:
+            print("Sorry, I couldn't reach the speech service.")
+            return ""
+
 while True:
-    command = input("What can I do for you? (type 'bye' to exit) ")
-    if command.lower() == "bye":
+    command = listen()
+    if command == "":
+        continue
+    if command.lower().strip() == "bye":
         print("Goodbye, sir. Shutting down.")
         break
     else:
