@@ -11,14 +11,19 @@ with open("key.txt") as f:
 
 client = genai.Client(api_key=api_key)
 
-# Voice: Windows' built-in voice. 175 = a calm speaking speed.
-voice = pyttsx3.init()
-voice.setProperty("rate", 175)
-
 def speak(text):
-    """Say the text out loud."""
-    voice.say(text)
-    voice.runAndWait()
+    """Say the text out loud (fresh voice each time, so it never goes quiet)."""
+    engine = pyttsx3.init()
+    engine.setProperty("rate", 175)
+    engine.say(text)
+    engine.runAndWait()
+
+def load_facts():
+    """Read everything Jarvis remembers from facts.txt (or nothing yet)."""
+    if os.path.exists("facts.txt"):
+        with open("facts.txt") as f:
+            return f.read().strip()
+    return ""
 
 # Memory: if Jarvis already knows your name, greet you back.
 # If not, ask once and write it in his notebook (memory.txt).
@@ -61,14 +66,31 @@ while True:
     command = listen()
     if command == "":
         continue
+    command = command.strip()
     if "bye" in command.lower():
         print("Goodbye, sir. Shutting down.")
         speak("Goodbye, sir. Shutting down.")
         break
-    else:
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=f"You are JARVIS, a helpful AI assistant. Keep answers short and simple. User says: {command}"
-        )
-        print(f"JARVIS: {response.text}")
-        speak(response.text)
+    low = command.lower()
+    fact = None
+    if low.startswith("remember that "):
+        fact = command[14:].strip()
+    elif low.endswith(" remember that"):
+        fact = command[:-14].strip()
+    if fact:
+        with open("facts.txt", "a") as f:
+            f.write(fact + "\n")
+        print("Got it. I'll remember that.")
+        speak("Got it. I'll remember that.")
+        continue
+    facts = load_facts()
+    prompt = "You are JARVIS, a helpful AI assistant. Keep answers short and simple."
+    if facts:
+        prompt += f"\nThings you remember about the user:\n{facts}"
+    prompt += f"\nUser says: {command}"
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt
+    )
+    print(f"JARVIS: {response.text}")
+    speak(response.text)
