@@ -3,6 +3,9 @@ import webbrowser
 import urllib.request
 import urllib.parse
 import json
+import datetime
+import threading
+import time
 import sounddevice as sd
 import wave
 import speech_recognition as sr
@@ -32,6 +35,9 @@ SITES = {
     "youtube": "https://www.youtube.com",
     "google": "https://www.google.com",
 }
+
+# Alarms Jarvis has set (hour, minute). Only lives while Jarvis is running.
+alarms = []
 
 def speak(text):
     """Say the text out loud (fresh voice each time, so it never goes quiet)."""
@@ -70,6 +76,45 @@ def search_wiki(topic):
     except Exception:
         return None
 
+def parse_time(text):
+    """Turn words like '640', '6:40 am' or '7 pm' into (hour, minute)."""
+    low_text = text.lower()
+    pm = " pm" in low_text
+    am = " am" in low_text
+    t = low_text.replace(":", "").replace(" ", "")
+    t = t.replace("am", "").replace("pm", "")
+    digits = "".join(ch for ch in t if ch.isdigit())
+    if not digits:
+        return None
+    if len(digits) <= 2:
+        hour = int(digits)
+        minute = 0
+    elif len(digits) == 3:
+        hour = int(digits[0])
+        minute = int(digits[1:])
+    else:
+        hour = int(digits[:2])
+        minute = int(digits[2:4])
+    if pm and hour < 12:
+        hour += 12
+    if am and hour == 12:
+        hour = 0
+    if hour > 23 or minute > 59:
+        return None
+    return (hour, minute)
+
+def alarm_checker():
+    """Background clock: every 30 seconds, ring any alarm whose time is now."""
+    while True:
+        now = datetime.datetime.now()
+        for alarm in list(alarms):
+            if now.hour == alarm[0] and now.minute == alarm[1]:
+                msg = f"Alarm! It is {alarm[0]}:{alarm[1]:02d}, sir. Time to wake up!"
+                print(msg)
+                speak(msg)
+                alarms.remove(alarm)
+        time.sleep(30)
+
 # Memory: if Jarvis already knows your name, greet you back.
 # If not, ask once and write it in his notebook (memory.txt).
 if os.path.exists("memory.txt"):
@@ -82,6 +127,9 @@ else:
     with open("memory.txt", "w") as f:
         f.write(name)
     print(f"Nice to meet you, {name}. I'll remember you now.")
+
+# Start the background clock (it keeps running while Jarvis listens).
+threading.Thread(target=alarm_checker, daemon=True).start()
 
 def listen():
     """Listen to the mic for 5 seconds and return what you said as text."""
@@ -112,7 +160,7 @@ while True:
     if command == "":
         continue
     command = command.strip()
-    if "bye" in command.lower():
+    if "bye" in command.lower() or "shutdown" in command.lower():
         print("Goodbye, sir. Shutting down.")
         speak("Goodbye, sir. Shutting down.")
         break
@@ -127,6 +175,60 @@ while True:
             f.write(fact + "\n")
         print("Got it. I'll remember that.")
         speak("Got it. I'll remember that.")
+        continue
+    if low.startswith("remind me to "):
+        reminder = command[13:].strip()
+        with open("reminders.txt", "a") as f:
+            f.write(reminder + "\n")
+        reply = f"I'll remind you to {reminder}, sir."
+        print(reply)
+        speak(reply)
+        continue
+    if "clear my reminders" in low or "delete my reminders" in low:
+        if os.path.exists("reminders.txt"):
+            os.remove("reminders.txt")
+        reply = "All reminders cleared, sir."
+        print(reply)
+        speak(reply)
+        continue
+    if "my reminders" in low:
+        if os.path.exists("reminders.txt"):
+            with open("reminders.txt") as f:
+                items = [line.strip() for line in f if line.strip()]
+        else:
+            items = []
+        if items:
+            reply = "Here are your reminders, sir: "
+            for i, item in enumerate(items, 1):
+                reply += f"{i}. {item}. "
+        else:
+            reply = "You have no reminders, sir."
+        print(reply)
+        speak(reply)
+        continue
+    if "alarm" in low:
+        if "clear" in low or "cancel" in low:
+            alarms.clear()
+            reply = "All alarms cleared, sir."
+        elif "my alarms" in low or "show" in low:
+            if alarms:
+                reply = "Your alarms, sir: " + ", ".join(f"{h}:{m:02d}" for h, m in alarms)
+            else:
+                reply = "You have no alarms set, sir."
+        else:
+            when = parse_time(command)
+            if when:
+                alarms.append(when)
+                hour, minute = when
+                suffix = "AM" if hour < 12 else "PM"
+                show_hour = hour % 12
+                if show_hour == 0:
+                    show_hour = 12
+                reply = f"Alarm set for {show_hour}:{minute:02d} {suffix}, sir."
+            else:
+                reply = "For what time, sir? Say something like 'set alarm for 6:40 am'."
+        print(reply)
+        speak(reply)
         continue
     if low.startswith("open "):
         app = low[5:].strip()
